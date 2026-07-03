@@ -1,0 +1,34 @@
+! ============================================================
+! ISP - Simulated Internet Gateway (2911)
+! Provides the "public" side + a host at 8.8.8.8
+! ============================================================
+enable
+configure terminal
+!
+hostname ISP
+no ip domain-lookup
+!
+! ---------- Link to R1 (public /30) ----------
+interface GigabitEthernet0/0
+ description Link to R1
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+! ---------- Link to internet host segment ----------
+interface GigabitEthernet0/1
+ description Internet host segment
+ ip address 8.8.8.9 255.255.255.0
+ no shutdown
+!
+! Static route back to the company public IP is not required because
+! NAT/PAT on R1 makes all internal traffic appear to come from 203.0.113.2,
+! which is directly connected to the ISP.
+!
+end
+write memory
+!
+! NOTE: Configure the Server (Server-PT) as:
+!   IP address : 8.8.8.8
+!   Subnet     : 255.255.255.0
+!   Gateway    : 8.8.8.9
+! Cable Server FastEthernet0 -> ISP Gig0/1.

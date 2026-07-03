@@ -1,0 +1,52 @@
+! ============================================================
+! SW2 - Branch Access Switch (2960)
+! VLAN 40/99, trunk to R2, access ports, SSH mgmt
+! ============================================================
+enable
+configure terminal
+!
+hostname SW2
+no ip domain-lookup
+!
+! ---------- VLANs ----------
+vlan 40
+ name USERS
+vlan 99
+ name NATIVE
+exit
+!
+! ---------- Trunk to R2 ----------
+interface GigabitEthernet0/1
+ description Trunk to R2
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 40,99
+!
+! ---------- Access ports ----------
+interface range FastEthernet0/1 - 5
+ description USERS hosts
+ switchport mode access
+ switchport access vlan 40
+!
+! ---------- Management (SSH) ----------
+ip domain-name corp.local
+username admin privilege 15 secret Admin@123
+enable secret Enable@123
+crypto key generate rsa modulus 1024
+!
+interface Vlan40
+ ip address 192.168.40.2 255.255.255.0
+ no shutdown
+!
+ip default-gateway 192.168.40.1
+!
+line vty 0 4
+ login local
+ transport input ssh
+line console 0
+ login local
+!
+ip ssh version 2
+!
+end
+write memory

@@ -1,0 +1,66 @@
+! ============================================================
+! SW1 - HQ Access Switch (2960)
+! VLANs 10/20/30/99, trunk to R1, access ports, SSH mgmt
+! ============================================================
+enable
+configure terminal
+!
+hostname SW1
+no ip domain-lookup
+!
+! ---------- VLANs ----------
+vlan 10
+ name SALES
+vlan 20
+ name ENG
+vlan 30
+ name MGMT
+vlan 99
+ name NATIVE
+exit
+!
+! ---------- Trunk to R1 (router-on-a-stick) ----------
+interface GigabitEthernet0/1
+ description Trunk to R1
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+!
+! ---------- Access ports ----------
+interface range FastEthernet0/1 - 2
+ description SALES hosts
+ switchport mode access
+ switchport access vlan 10
+!
+interface range FastEthernet0/3 - 4
+ description ENG hosts
+ switchport mode access
+ switchport access vlan 20
+!
+interface FastEthernet0/5
+ description MGMT host
+ switchport mode access
+ switchport access vlan 30
+!
+! ---------- Management (SSH) ----------
+ip domain-name corp.local
+username admin privilege 15 secret Admin@123
+enable secret Enable@123
+crypto key generate rsa modulus 1024
+!
+interface Vlan30
+ ip address 192.168.30.2 255.255.255.0
+ no shutdown
+!
+ip default-gateway 192.168.30.1
+!
+line vty 0 4
+ login local
+ transport input ssh
+line console 0
+ login local
+!
+ip ssh version 2
+!
+end
+write memory

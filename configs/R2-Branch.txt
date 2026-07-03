@@ -1,0 +1,67 @@
+! ============================================================
+! R2 - Branch Router (2911)
+! Inter-VLAN routing (router-on-a-stick), DHCP, OSPF, SSH
+! ============================================================
+enable
+configure terminal
+!
+hostname R2
+no ip domain-lookup
+!
+! ---------- Secure management (SSH) ----------
+ip domain-name corp.local
+username admin privilege 15 secret Admin@123
+enable secret Enable@123
+crypto key generate rsa modulus 1024
+!
+banner motd #Authorized access only. Activity is logged.#
+!
+! ---------- Inter-VLAN routing: subinterfaces ----------
+interface GigabitEthernet0/0
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/0.40
+ description USERS
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0
+!
+interface GigabitEthernet0/0.99
+ description NATIVE
+ encapsulation dot1Q 99 native
+!
+! ---------- WAN link to HQ (R1) ----------
+interface GigabitEthernet0/1
+ description WAN to R1
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+!
+! ---------- DHCP ----------
+ip dhcp excluded-address 192.168.40.1 192.168.40.10
+!
+ip dhcp pool USERS
+ network 192.168.40.0 255.255.255.0
+ default-router 192.168.40.1
+ dns-server 8.8.8.8
+!
+! ---------- OSPF ----------
+router ospf 1
+ router-id 2.2.2.2
+ network 192.168.40.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+!
+! ---------- Harden VTY: SSH only, MGMT/internal only ----------
+access-list 10 permit 192.168.30.0 0.0.0.255
+access-list 10 permit 192.168.40.0 0.0.0.255
+line vty 0 4
+ access-class 10 in
+ login local
+ transport input ssh
+!
+line console 0
+ login local
+!
+ip ssh version 2
+!
+end
+write memory

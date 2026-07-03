@@ -1,0 +1,111 @@
+! ============================================================
+! R1 - HQ Edge Router (2911)
+! Inter-VLAN routing (router-on-a-stick), DHCP, NAT/PAT, OSPF, ACLs, SSH
+! ============================================================
+enable
+configure terminal
+!
+hostname R1
+no ip domain-lookup
+!
+! ---------- Secure management (SSH) ----------
+ip domain-name corp.local
+username admin privilege 15 secret Admin@123
+enable secret Enable@123
+crypto key generate rsa modulus 1024
+!
+banner motd #Authorized access only. Activity is logged.#
+!
+! ---------- Inter-VLAN routing: subinterfaces (router-on-a-stick) ----------
+interface GigabitEthernet0/0
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/0.10
+ description SALES
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip access-group DEPT-ISOLATION in
+ ip nat inside
+!
+interface GigabitEthernet0/0.20
+ description ENG
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip access-group DEPT-ISOLATION in
+ ip nat inside
+!
+interface GigabitEthernet0/0.30
+ description MGMT
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet0/0.99
+ description NATIVE
+ encapsulation dot1Q 99 native
+!
+! ---------- WAN link to Branch (R2) ----------
+interface GigabitEthernet0/1
+ description WAN to R2
+ ip address 10.0.0.1 255.255.255.252
+ ip nat inside
+ no shutdown
+!
+! ---------- Public link to ISP ----------
+interface GigabitEthernet0/2
+ description Public link to ISP
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+! ---------- DHCP ----------
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+!
+ip dhcp pool SALES
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+!
+ip dhcp pool ENG
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+!
+! ---------- OSPF ----------
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.20.0 0.0.0.255 area 0
+ network 192.168.30.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+ default-information originate
+!
+! ---------- Default route to the internet (ISP) ----------
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+! ---------- NAT/PAT (overload) ----------
+access-list 1 permit 192.168.0.0 0.0.255.255
+ip nat inside source list 1 interface GigabitEthernet0/2 overload
+!
+! ---------- ACL: department isolation (SALES <-> ENG blocked) ----------
+ip access-list extended DEPT-ISOLATION
+ deny   ip 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255
+ deny   ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+ permit ip any any
+!
+! ---------- Harden VTY: SSH only, MGMT subnet only ----------
+access-list 10 permit 192.168.30.0 0.0.0.255
+line vty 0 4
+ access-class 10 in
+ login local
+ transport input ssh
+!
+line console 0
+ login local
+!
+ip ssh version 2
+!
+end
+write memory
